@@ -40,7 +40,7 @@ const bytes = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
 const q=new URLSearchParams(location.search), h=new URLSearchParams(location.hash.slice(1)), err=q.get("error_description")||h.get("error_description");
 const { data:{ session } } = await sb.auth.getSession();
 if(location.search||err) history.replaceState(null,"",location.pathname);
-if(!session){ signIn(err?"Sign in didn't finish: "+err:q.get("code")?"Sign in didn't finish. Start again from this browser.":""); return; }
+if(!session){ signIn(/database error|access list/i.test(err||"")?"That account isn't on the access list.":err?"Sign in didn't finish: "+err:q.get("code")?"Sign in didn't finish. Start again from this browser.":""); return; }
 const email = String(session.user.email||"").toLowerCase();
 try{
   const { data:key, error } = await sb.rpc("tracker_key"); if(error) throw error;
