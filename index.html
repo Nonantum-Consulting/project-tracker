@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sign In</title>
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; connect-src 'self' https://tzdwegmwkluvembcwcss.supabase.co wss://tzdwegmwkluvembcwcss.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BecUSZl9LEqs/JfRShrwtnyoXakMiNlM7rSkpPuACaw=' 'strict-dynamic' https://cdn.jsdelivr.net blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'self' https://tzdwegmwkluvembcwcss.supabase.co wss://tzdwegmwkluvembcwcss.supabase.co; base-uri 'none'; form-action 'none'">
 <style id="gateCss">
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f4,#1a2836);--panel:light-dark(#fff,#22344a);--fg:light-dark(#181818,#fff);--muted:light-dark(#5d6874,#a9b8c6);--line:light-dark(#d0d0d0,#3a5068);--brand:#2b4257}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--fg);font:16px/1.5 "Aptos","Segoe UI",system-ui,sans-serif}
@@ -10,11 +10,9 @@
 h1{margin:0;font-size:24px}p{margin:0}.note{color:var(--muted);font-size:14px}.err{color:light-dark(#b84f03,#f29a62)}
 button{min-height:44px;padding:8px 18px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 button.pri{background:var(--brand);border-color:light-dark(#2b4257,#88a9c3);color:#fff}button[disabled]{opacity:.5}
-:focus-visible{outline:2px solid #88a9c3;outline-offset:2px}details{width:100%}summary{cursor:pointer;color:var(--muted);font-size:14px}
-form{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}label{flex:1 1 100%;font-size:14px}input{flex:1 1 190px;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;font:inherit}
+:focus-visible{outline:2px solid #88a9c3;outline-offset:2px}
 </style></head><body>
 <main class="gate" id="gate"><h1>Sign In</h1><p class="note" role="status">Checking your sign in</p></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 (async () => {
 "use strict";
@@ -22,17 +20,18 @@ const URL_ = "https://tzdwegmwkluvembcwcss.supabase.co", KEY = "sb_publishable_c
 const $ = id => document.getElementById(id), back = location.origin+location.pathname;
 const el = (t,txt,cls) => { const e=document.createElement(t); e.textContent=txt; if(cls) e.className=cls; return e; };
 const box = (title,...kids) => { const g=$("gate"); g.replaceChildren(el("h1",title),...kids); };
+/* never run inside another site's frame */
+if(window.top!==window.self){ box("Open Directly", el("p","This page can't be shown inside another site.")); return; }
+await new Promise(ok=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"; s.integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"; s.crossOrigin="anonymous"; s.onload=s.onerror=ok; document.head.append(s); });
 if(!window.supabase){ box("Can't Load", el("p","Part of this page didn't load. Check your connection and reload.")); return; }
-const sb = window.supabase.createClient(URL_, KEY, { auth:{ flowType:"pkce" } });
+try{ Object.keys(localStorage).filter(k=>/^sb-tzdwegmwkluvembcwcss-/.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(_){} /* sessions kept by the first version */
+const sb = window.supabase.createClient(URL_, KEY, { auth:{ flowType:"pkce", storage:window.sessionStorage } });
 
 function signIn(msg){
   const status = el("p", msg||"", "note"+(msg?" err":"")); status.setAttribute("role","status");
   const ms = el("button","Sign In with Microsoft","pri");
   ms.onclick = async()=>{ ms.disabled=true; const {error}=await sb.auth.signInWithOAuth({provider:"azure",options:{scopes:"email",redirectTo:back}}); if(error){ ms.disabled=false; status.textContent="Sign in didn't start: "+error.message; } };
-  const d=document.createElement("details"), f=document.createElement("form"), l=el("label","Email me a sign in link"), i=document.createElement("input"), b=el("button","Send Link");
-  i.type="email"; i.required=true; i.autocomplete="email"; i.id="mail"; l.htmlFor="mail"; f.append(l,i,b); d.append(el("summary","Can't use Microsoft?"),f);
-  f.onsubmit = async ev=>{ ev.preventDefault(); b.disabled=true; await sb.auth.signInWithOtp({email:i.value.trim(),options:{emailRedirectTo:back}}); b.disabled=false; status.className="note"; status.textContent="If that address has access, a link is on its way. Open it in this browser."; };
-  box("Sign In", el("p","Use your work account."), ms, d, status);
+  box("Sign In", el("p","Use your work account."), ms, status);
 }
 function denied(email){ const o=el("button","Use Another Account","pri"); o.onclick=async()=>{ await sb.auth.signOut(); location.replace(back); }; box("No Access", el("p","You are signed in as "+email+". This account isn't on the access list."), o); }
 const bytes = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
@@ -53,7 +52,7 @@ try{
   $("gateCss").remove(); document.title = app.title;
   const st=document.createElement("style"); st.textContent=app.css; document.head.append(st); document.body.innerHTML=app.html;
   window.__tracker = { sb, email };
-  const s=document.createElement("script"); s.textContent=app.js; document.body.append(s);
+  const s=document.createElement("script"); const u=URL.createObjectURL(new Blob([app.js],{type:"text/javascript"})); s.src=u; s.onload=()=>URL.revokeObjectURL(u); document.body.append(s);
 }catch(e){
   const again=el("button","Try Again","pri"), out=el("button","Sign Out"); again.onclick=()=>location.reload(); out.onclick=async()=>{ await sb.auth.signOut(); location.replace(back); };
   box("Can't Open", el("p","The page couldn't be opened. Check your connection and try again."), again, out);
